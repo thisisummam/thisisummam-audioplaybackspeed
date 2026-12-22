@@ -5,6 +5,13 @@
 @import "@fontsource/plus-jakarta-sans/latin-700.css";
 @import "@fontsource/plus-jakarta-sans/latin-800.css";
 
+/* ── Animasi Radius Gradien Transisi Tema ── */
+@property --theme-reveal {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* ── Root Theme Tokens (dark default, selaras penuh dengan referensi) ── */
 :root {
   --bg: #000000;
@@ -301,6 +308,8 @@ html.light header p {
 /* ── Theme Toggle Switch (.theme-switch & alias .theme-toggle) ── */
 .theme-switch,
 .theme-toggle {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -312,9 +321,9 @@ html.light header p {
     0 0 0 1px rgba(90, 150, 255, 0.25),
     0 0 16px rgba(40, 110, 255, 0.55);
   transition:
-    background 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease;
+    background 320ms ease,
+    border-color 320ms ease,
+    box-shadow 320ms ease;
 }
 
 :root.light .theme-switch,
@@ -327,8 +336,34 @@ html.light .theme-toggle {
     0 0 14px rgba(47, 116, 255, 0.22);
 }
 
+.theme-thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--theme-on);
+  box-shadow:
+    0 0 14px var(--active-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+  z-index: 0;
+  transform: translateX(0);
+  transition:
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 320ms ease,
+    box-shadow 320ms ease;
+}
+
+.theme-thumb.is-light {
+  transform: translateX(42px);
+}
+
 .theme-btn,
 .theme-toggle-btn {
+  position: relative;
+  z-index: 1;
   width: 40px;
   height: 40px;
   border: 0;
@@ -338,12 +373,38 @@ html.light .theme-toggle {
   display: grid;
   place-items: center;
   transition:
-    background 180ms ease,
-    color 180ms ease,
-    box-shadow 180ms ease;
+    color 280ms ease,
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.theme-btn.is-active,
+.theme-btn:hover:not(.is-active) {
+  color: var(--fg);
+}
+
+.theme-btn:active {
+  transform: scale(0.92);
+}
+
+.theme-btn svg,
+.theme-toggle-btn svg {
+  transition:
+    transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms ease;
+}
+
+.theme-btn.is-active svg {
+  transform: rotate(0deg) scale(1.06);
+}
+
+.theme-btn:not(.is-active) svg {
+  transform: rotate(-18deg) scale(0.92);
+  opacity: 0.78;
+}
+
+.theme-btn.is-active {
+  color: #ffffff;
+}
+
 .theme-toggle-btn.is-active,
 .theme-toggle-btn.active,
 .theme-toggle-btn[aria-pressed="true"],
@@ -351,6 +412,97 @@ html.light .theme-toggle {
   background: var(--theme-on);
   color: #ffffff;
   box-shadow: 0 0 12px var(--active-glow);
+}
+
+/* ── Transisi Gradien Radial Dark / Light Mode dari Tombol ── */
+html.theme-transitioning::view-transition-old(root),
+html.theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+  display: block;
+}
+
+html.theme-transitioning::view-transition-old(root) {
+  z-index: 1;
+}
+
+html.theme-transitioning::view-transition-new(root) {
+  z-index: 2;
+  -webkit-mask-image: radial-gradient(
+    circle at var(--theme-x, 50%) var(--theme-y, 50%),
+    #000 0%,
+    #000 calc(var(--theme-reveal, 0px) - var(--theme-feather, 220px)),
+    rgba(0, 0, 0, 0.8) calc(var(--theme-reveal, 0px) - (var(--theme-feather, 220px) * 0.62)),
+    rgba(0, 0, 0, 0.36) calc(var(--theme-reveal, 0px) - (var(--theme-feather, 220px) * 0.28)),
+    transparent var(--theme-reveal, 0px)
+  );
+  mask-image: radial-gradient(
+    circle at var(--theme-x, 50%) var(--theme-y, 50%),
+    #000 0%,
+    #000 calc(var(--theme-reveal, 0px) - var(--theme-feather, 220px)),
+    rgba(0, 0, 0, 0.8) calc(var(--theme-reveal, 0px) - (var(--theme-feather, 220px) * 0.62)),
+    rgba(0, 0, 0, 0.36) calc(var(--theme-reveal, 0px) - (var(--theme-feather, 220px) * 0.28)),
+    transparent var(--theme-reveal, 0px)
+  );
+}
+
+.theme-wave {
+  position: fixed;
+  pointer-events: none;
+  border-radius: 999px;
+  z-index: 9999;
+  transform: translate(-50%, -50%) scale(0.02);
+  will-change: transform, opacity;
+}
+
+.theme-wave[data-to="light"] {
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(191, 219, 254, 0.26) 40%,
+    rgba(96, 165, 250, 0.14) 68%,
+    transparent 100%
+  );
+}
+
+.theme-wave[data-to="dark"] {
+  background: radial-gradient(
+    circle,
+    rgba(59, 130, 246, 0.34) 0%,
+    rgba(30, 64, 175, 0.24) 42%,
+    rgba(7, 20, 44, 0.18) 70%,
+    transparent 100%
+  );
+}
+
+/* Fallback transisi warna halus untuk browser tanpa View Transitions API */
+html.theme-color-fallback,
+html.theme-color-fallback body,
+html.theme-color-fallback .panel,
+html.theme-color-fallback .progress-card,
+html.theme-color-fallback .wave-well,
+html.theme-color-fallback .file-bar,
+html.theme-color-fallback .format-btn,
+html.theme-color-fallback .action,
+html.theme-color-fallback .brand-name,
+html.theme-color-fallback .brand-sub,
+html.theme-color-fallback .output-title,
+html.theme-color-fallback .drop-title,
+html.theme-color-fallback .browse-line,
+html.theme-color-fallback .file-meta,
+html.theme-color-fallback .speed-num,
+html.theme-color-fallback .speed-mode,
+html.theme-color-fallback .speed-hint,
+html.theme-color-fallback .speed-track-bg,
+html.theme-color-fallback .speed-ticks,
+html.theme-color-fallback .theme-switch {
+  transition:
+    background-color 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 640ms cubic-bezier(0.22, 1, 0.36, 1),
+    text-shadow 640ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ── Two-Column Stage & Panels ── */
@@ -1066,9 +1218,12 @@ html.light .btn-download:not(:disabled) {
   }
 
   .format-btn,
+  .theme-thumb,
   .theme-btn,
+  .theme-btn svg,
   .theme-toggle,
   .theme-toggle-btn,
+  .theme-wave,
   .action,
   .dropzone,
   .wave-well,

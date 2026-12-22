@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent as ReactDragEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { Check, Download, FileUp, Moon, Pause, Play, Plus, RefreshCw, Sun, X } from "lucide-react";
 import {
   bufferToMp3,
@@ -20,6 +21,14 @@ import {
 
 type Phase = "idle" | "busy" | "ready";
 type Theme = "dark" | "light";
+type ViewTransitionLike = {
+  ready: Promise<void>;
+  finished: Promise<void>;
+  skipTransition?: () => void;
+};
+type DocumentWithViewTransition = Document & {
+  startViewTransition?: (updateCallback: () => void) => ViewTransitionLike;
+};
 type OutputFile = { speed: number; url: string; name: string };
 type Engine = {
   ctx: AudioContext | null;
@@ -118,6 +127,10 @@ export function Converter() {
   const dragDepth = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const themeTransitionRef = useRef<ViewTransitionLike | null>(null);
+  const themeTransitionIdRef = useRef(0);
+  const themeFallbackTimerRef = useRef<number | null>(null);
+  const themeWaveRef = useRef<HTMLDivElement | null>(null);
   const engRef = useRef<Engine>({
     ctx: null,
     source: null,
@@ -288,11 +301,18 @@ export function Converter() {
           /* already stopped */
         }
       }
+      if (themeFallbackTimerRef.current !== null) {
+        window.clearTimeout(themeFallbackTimerRef.current);
+      }
+      if (themeWaveRef.current) {
+        themeWaveRef.current.remove();
+        themeWaveRef.current = null;
+      }
       if (outputRef.current) URL.revokeObjectURL(outputRef.current.url);
     };
   }, []);
 
-  function chooseTheme(next: Theme) {
+  function applyThemeDom(next: Theme) {
     setTheme(next);
     document.documentElement.classList.toggle("light", next === "light");
     localStorage.setItem("uac-theme", next);
@@ -300,6 +320,131 @@ export function Converter() {
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute("content", next === "light" ? "#eef3fa" : "#000000");
     dirtyRef.current = true;
+    apiRef.current.drawWave(apiRef.current.metrics().ratio);
+  }
+
+  function spawnThemeWave(x: number, y: number, maxDist: number, next: Theme) {
+    if (themeWaveRef.current) {
+      themeWaveRef.current.remove();
+      themeWaveRef.current = null;
+    }
+
+    const size = Math.ceil(maxDist * 2.25);
+    const wave = document.createElement("div");
+    wave.className = "theme-wave";
+    wave.dataset.to = next;
+    wave.setAttribute("aria-hidden", "true");
+    wave.style.left = `${x}px`;
+    wave.style.top = `${y}px`;
+    wave.style.width = `${size}px`;
+    wave.style.height = `${size}px`;
+    document.body.appendChild(wave);
+    themeWaveRef.current = wave;
+
+    const animation = wave.animate(
+      [
+        { transform: "translate(-50%, -50%) scale(0.02)", opacity: 0.9 },
+        { transform: "translate(-50%, -50%) scale(0.58)", opacity: 0.52, offset: 0.52 },
+        { transform: "translate(-50%, -50%) scale(1.08)", opacity: 0 },
+      ],
+      {
+        duration: 820,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        fill: "forwards",
+      },
+    );
+
+    const cleanup = () => {
+      if (themeWaveRef.current === wave) themeWaveRef.current = null;
+      wave.remove();
+    };
+    animation.onfinish = cleanup;
+    animation.oncancel = cleanup;
+  }
+
+  function chooseTheme(next: Theme, event?: ReactMouseEvent<HTMLButtonElement>) {
+    if (next === theme) return;
+
+    const root = document.documentElement;
+    const rect = event?.currentTarget.getBoundingClientRect();
+    const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+    const maxDist = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
+    const feather = Math.round(Math.min(360, Math.max(180, maxDist * 0.28)));
+    const endRadius = Math.ceil(maxDist + feather);
+
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) {
+      applyThemeDom(next);
+      return;
+    }
+
+    const doc = document as DocumentWithViewTransition;
+    if (typeof doc.startViewTransition === "function") {
+      const transitionId = ++themeTransitionIdRef.current;
+      themeTransitionRef.current?.skipTransition?.();
+
+      root.style.setProperty("--theme-x", `${x}px`);
+      root.style.setProperty("--theme-y", `${y}px`);
+      root.style.setProperty("--theme-feather", `${feather}px`);
+      root.classList.add("theme-transitioning");
+      root.dataset.themeTransition = next;
+
+      spawnThemeWave(x, y, maxDist, next);
+
+      const transition = doc.startViewTransition(() => {
+        flushSync(() => {
+          applyThemeDom(next);
+        });
+      });
+      themeTransitionRef.current = transition;
+
+      transition.ready
+        .then(() => {
+          if (transitionId !== themeTransitionIdRef.current) return;
+          root.animate(
+            [
+              { "--theme-reveal": "0px" } as Keyframe,
+              { "--theme-reveal": `${endRadius}px` } as Keyframe,
+            ],
+            {
+              duration: 760,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              pseudoElement: "::view-transition-new(root)",
+              fill: "forwards",
+            },
+          );
+        })
+        .catch(() => {
+          /* transition skipped */
+        });
+
+      transition.finished.finally(() => {
+        if (transitionId !== themeTransitionIdRef.current) return;
+        themeTransitionRef.current = null;
+        root.classList.remove("theme-transitioning");
+        delete root.dataset.themeTransition;
+        root.style.removeProperty("--theme-x");
+        root.style.removeProperty("--theme-y");
+        root.style.removeProperty("--theme-feather");
+      });
+      return;
+    }
+
+    // Fallback halus untuk browser yang belum mendukung View Transitions API
+    if (themeFallbackTimerRef.current !== null) {
+      window.clearTimeout(themeFallbackTimerRef.current);
+    }
+    root.classList.add("theme-color-fallback");
+    spawnThemeWave(x, y, maxDist, next);
+    applyThemeDom(next);
+    themeFallbackTimerRef.current = window.setTimeout(() => {
+      root.classList.remove("theme-color-fallback");
+      themeFallbackTimerRef.current = null;
+    }, 820);
   }
 
   function halt() {
@@ -568,11 +713,15 @@ export function Converter() {
 
         <div className="controls">
           <div className="theme-switch" role="group" aria-label="Theme">
+            <span
+              className={`theme-thumb ${theme === "light" ? "is-light" : ""}`}
+              aria-hidden="true"
+            />
             <button
               type="button"
               aria-label="Dark theme"
               aria-pressed={theme === "dark"}
-              onClick={() => chooseTheme("dark")}
+              onClick={(event) => chooseTheme("dark", event)}
               className={`theme-btn ${theme === "dark" ? "is-active" : ""}`}
             >
               <Moon />
@@ -581,7 +730,7 @@ export function Converter() {
               type="button"
               aria-label="Light theme"
               aria-pressed={theme === "light"}
-              onClick={() => chooseTheme("light")}
+              onClick={(event) => chooseTheme("light", event)}
               className={`theme-btn ${theme === "light" ? "is-active" : ""}`}
             >
               <Sun />
