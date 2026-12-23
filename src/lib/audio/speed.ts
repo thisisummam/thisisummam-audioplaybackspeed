@@ -1,3 +1,5 @@
+import type { OutputFormat } from "@/lib/audio/formats";
+
 export const SPEED_MIN = -5;
 export const SPEED_MAX = 5;
 export const SPEED_STEP = 0.1;
@@ -52,8 +54,12 @@ export function safeBaseName(filename: string): string {
   return cleaned.slice(0, 80) || "audio";
 }
 
-export function outputFileName(filename: string, speed: number): string {
-  return `${safeBaseName(filename)}_${snapSpeed(speed).toFixed(1)}x.mp3`;
+export function outputFileName(
+  filename: string,
+  speed: number,
+  format: OutputFormat = "mp3",
+): string {
+  return `${safeBaseName(filename)}_${snapSpeed(speed).toFixed(1)}x.${format}`;
 }
 
 /** Upper bound on the intermediate WAV we are willing to hold in memory on this device. */

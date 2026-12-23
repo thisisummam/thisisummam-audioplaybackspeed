@@ -1,6 +1,4 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
-import { AuthProvider } from "@/lib/auth/provider";
-import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import appCss from "../styles.css?url";
 import { useEffect } from "react";
 
@@ -14,7 +12,7 @@ function ClickSound() {
       if (!(target instanceof Element)) return;
 
       const button = target.closest(
-        'button, [role="button"], input[type="button"], input[type="submit"], input[type="reset"]'
+        'button, [role="button"], input[type="button"], input[type="submit"], input[type="reset"]',
       );
 
       if (!button) return;
@@ -32,8 +30,6 @@ function ClickSound() {
   return null;
 }
 
-const APP_NAME = "UmmamAudioConversion";
-
 const THEME_BOOT = `try{if(localStorage.getItem("uac-theme")==="light")document.documentElement.classList.add("light")}catch(e){}`;
 
 export const Route = createRootRoute({
@@ -45,15 +41,13 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "Change audio playback speed from -5.0x to +5.0x and download a WAV. Runs in the browser, including offline.",
+          "Change audio playback speed from -5.0x to +5.0x and download as MP3, WAV, or OGG. Runs in the browser, including offline.",
       },
-      { name: "theme-color", content: "#0c1022" },
+      { name: "theme-color", content: "#000000" },
     ],
     links: [
-      { rel: "icon", type: "image/svg", href: "/audioplaybackspeed/favicon.svg" },
+      { rel: "icon", type: "image/svg+xml", href: "/audioplaybackspeed/favicon.svg" },
       { rel: "stylesheet", href: appCss },
-      { rel: "manifest", href: "/audioplaybackspeed/__grok/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/audioplaybackspeed/__grok/icon-180.png" },
     ],
   }),
   component: () => (
@@ -62,14 +56,11 @@ export const Route = createRootRoute({
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         <HeadContent />
       </head>
-<body>
-  <ClickSound />
-  <PreviewHostBridge />
-  <AuthProvider>
-    <Outlet />
-  </AuthProvider>
-  <Scripts />
-</body>
+      <body>
+        <ClickSound />
+        <Outlet />
+        <Scripts />
+      </body>
     </html>
   ),
 });

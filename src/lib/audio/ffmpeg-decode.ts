@@ -1,4 +1,8 @@
-import { previewPathPrefix } from "@/lib/preview-path-prefix";
+import {
+  getFfmpegFallbackArgs,
+  getFileExtension,
+  getUnsupportedDecodeMessage,
+} from "@/lib/audio/formats";
 
 type ProgressFn = (label: string, ratio: number) => void;
 
@@ -20,10 +24,9 @@ let ffmpegPromise: Promise<FfmpegApi> | null = null;
 let queue: Promise<unknown> = Promise.resolve();
 
 function assetUrl(path: string): string {
-  const prefix = previewPathPrefix(window.location.hostname, window.location.pathname) ?? "";
   const base = import.meta.env.BASE_URL || "/";
   const normalizedBase = base.endsWith("/") ? base : `${base}/`;
-  return `${prefix}${normalizedBase}${path.replace(/^\//, "")}`;
+  return `${normalizedBase}${path.replace(/^\//, "")}`;
 }
 
 function looksLikeHtml(bytes: Uint8Array): boolean {
@@ -115,9 +118,7 @@ async function fetchBytes(
 function toModuleSafeCoreBlob(rawBytes: ArrayBuffer): string {
   const source = new TextDecoder().decode(rawBytes);
   const hasExport = /\bexport\s+default\b/.test(source);
-  const wrapped = hasExport
-    ? source
-    : `${source}\nexport default createFFmpegCore;\n`;
+  const wrapped = hasExport ? source : `${source}\nexport default createFFmpegCore;\n`;
   return URL.createObjectURL(new Blob([wrapped], { type: "text/javascript" }));
 }
 
@@ -155,11 +156,8 @@ async function loadFfmpeg(onProgress: ProgressFn): Promise<FfmpegApi> {
       const localWasm = assetUrl("ffmpeg/ffmpeg-core.wasm");
 
       const attempts: Array<{ core: string; wasm: string; esm: boolean }> = [
-        // 1) Local file wrapped with `export default` for Vite ES module workers
         { core: localCore, wasm: localWasm, esm: true },
-        // 2) Local file as classic UMD script (for classic workers / importScripts)
         { core: localCore, wasm: localWasm, esm: false },
-        // 3) Official ESM build from CDN matching @ffmpeg/core 0.12.9
         {
           core: `${CDN_ESM_BASE}/ffmpeg-core.js`,
           wasm: `${CDN_ESM_BASE}/ffmpeg-core.wasm`,
@@ -201,11 +199,30 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 
 function extensionOf(name: string): string {
   const ext = name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") ?? "";
-  return ext && ext.length <= 5 ? ext : "bin";
+  return ext && ext.length <= 8 ? ext : "bin";
 }
 
-/** Decode exotic audio containers to a 16-bit WAV blob the browser can play. */
-export function decodeWithFfmpeg(file: File, bytes: ArrayBuffer, onProgress: ProgressFn): Promise<ArrayBuffer> {
+async function runDecodeAttempt(
+  ffmpeg: FfmpegApi,
+  args: string[],
+  output: string,
+): Promise<ArrayBuffer | null> {
+  await ffmpeg.deleteFile(output).catch(() => false);
+  const code = await ffmpeg.exec(args, 90_000);
+  if (code !== 0) return null;
+  const data = await ffmpeg.readFile(output);
+  if (!(data instanceof Uint8Array) || data.byteLength < 44) return null;
+  const copy = new ArrayBuffer(data.byteLength);
+  new Uint8Array(copy).set(data);
+  return copy;
+}
+
+/** Decode exotic/raw/container audio formats to a 16-bit WAV buffer the browser can play. */
+export function decodeWithFfmpeg(
+  file: File,
+  bytes: ArrayBuffer,
+  onProgress: ProgressFn,
+): Promise<ArrayBuffer> {
   return enqueue(async () => {
     let ffmpeg: FfmpegApi;
     try {
@@ -214,6 +231,7 @@ export function decodeWithFfmpeg(file: File, bytes: ArrayBuffer, onProgress: Pro
       const detail = error instanceof Error ? error.message : String(error);
       throw new Error(`Extra format support couldn't load. ${detail}`);
     }
+    const ext = getFileExtension(file.name);
     const input = `input.${extensionOf(file.name)}`;
     const output = "out.wav";
     const onExec = ({ progress }: { progress: number }) => {
@@ -223,18 +241,35 @@ export function decodeWithFfmpeg(file: File, bytes: ArrayBuffer, onProgress: Pro
     try {
       onProgress("Decoding audio...", 0);
       await ffmpeg.writeFile(input, new Uint8Array(bytes));
-      const code = await ffmpeg.exec(
-        ["-i", input, "-vn", "-acodec", "pcm_s16le", output],
-        90_000,
+
+      // Primary attempt: let FFmpeg auto-detect container & codec (handles multi-stream/video-audio containers too).
+      let decoded = await runDecodeAttempt(
+        ffmpeg,
+        ["-i", input, "-map", "0:a:0?", "-vn", "-acodec", "pcm_s16le", output],
+        output,
       );
-      if (code !== 0) throw new Error("bad exit");
-      const data = await ffmpeg.readFile(output);
-      if (!(data instanceof Uint8Array) || data.byteLength < 44) throw new Error("empty");
-      const copy = new ArrayBuffer(data.byteLength);
-      new Uint8Array(copy).set(data);
-      return copy;
-    } catch {
-      throw new Error("This audio format isn't supported on this device.");
+
+      // Secondary attempt: explicit demuxer hints for headerless/raw/elementary formats (PCM, G.711, DTS, AC-3, etc.).
+      if (!decoded) {
+        const fallbackArgs = getFfmpegFallbackArgs(ext);
+        if (fallbackArgs) {
+          decoded = await runDecodeAttempt(
+            ffmpeg,
+            [...fallbackArgs, "-i", input, "-vn", "-acodec", "pcm_s16le", output],
+            output,
+          );
+        }
+      }
+
+      if (!decoded) {
+        throw new Error(getUnsupportedDecodeMessage(file.name));
+      }
+      return decoded;
+    } catch (err) {
+      if (err instanceof Error && err.message && err.message !== "bad exit" && err.message !== "empty") {
+        throw err;
+      }
+      throw new Error(getUnsupportedDecodeMessage(file.name));
     } finally {
       ffmpeg.off("progress", onExec);
       await ffmpeg.deleteFile(input).catch(() => false);
@@ -243,9 +278,11 @@ export function decodeWithFfmpeg(file: File, bytes: ArrayBuffer, onProgress: Pro
   });
 }
 
-/** Encode a 16-bit WAV buffer into an MP3 file via FFmpeg (libmp3lame). */
-export function encodeWavToMp3(
+async function encodeWavWithFfmpeg(
   wavBytes: ArrayBuffer,
+  outputExt: "mp3" | "ogg",
+  codecArgs: string[],
+  label: string,
   onProgress: (ratio: number) => void,
 ): Promise<ArrayBuffer> {
   return enqueue(async () => {
@@ -254,10 +291,10 @@ export function encodeWavToMp3(
       ffmpeg = await loadFfmpeg((_label, ratio) => onProgress(ratio * 0.25));
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      throw new Error(`MP3 encoder couldn't load. ${detail}`);
+      throw new Error(`${label} encoder couldn't load. ${detail}`);
     }
     const input = "encode_in.wav";
-    const output = "encode_out.mp3";
+    const output = `encode_out.${outputExt}`;
     const onExec = ({ progress }: { progress: number }) => {
       if (progress >= 0 && progress <= 1) onProgress(0.25 + progress * 0.75);
     };
@@ -265,10 +302,7 @@ export function encodeWavToMp3(
     try {
       onProgress(0.25);
       await ffmpeg.writeFile(input, new Uint8Array(wavBytes));
-      const code = await ffmpeg.exec(
-        ["-i", input, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", output],
-        120_000,
-      );
+      const code = await ffmpeg.exec(["-i", input, "-vn", ...codecArgs, output], 120_000);
       if (code !== 0) throw new Error("bad exit");
       const data = await ffmpeg.readFile(output);
       if (!(data instanceof Uint8Array) || data.byteLength < 64) throw new Error("empty");
@@ -277,11 +311,39 @@ export function encodeWavToMp3(
       onProgress(1);
       return copy;
     } catch {
-      throw new Error("Failed to encode audio to MP3.");
+      throw new Error(`Failed to encode audio to ${label}.`);
     } finally {
       ffmpeg.off("progress", onExec);
       await ffmpeg.deleteFile(input).catch(() => false);
       await ffmpeg.deleteFile(output).catch(() => false);
     }
   });
+}
+
+/** Encode a 16-bit WAV buffer into an MP3 file via FFmpeg (libmp3lame, 192k). */
+export function encodeWavToMp3(
+  wavBytes: ArrayBuffer,
+  onProgress: (ratio: number) => void,
+): Promise<ArrayBuffer> {
+  return encodeWavWithFfmpeg(
+    wavBytes,
+    "mp3",
+    ["-c:a", "libmp3lame", "-b:a", "192k"],
+    "MP3",
+    onProgress,
+  );
+}
+
+/** Encode a 16-bit WAV buffer into an OGG Vorbis file via FFmpeg (libvorbis, q=5). */
+export function encodeWavToOgg(
+  wavBytes: ArrayBuffer,
+  onProgress: (ratio: number) => void,
+): Promise<ArrayBuffer> {
+  return encodeWavWithFfmpeg(
+    wavBytes,
+    "ogg",
+    ["-c:a", "libvorbis", "-q:a", "5"],
+    "OGG",
+    onProgress,
+  );
 }

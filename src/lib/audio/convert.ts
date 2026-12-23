@@ -1,4 +1,5 @@
-import { decodeWithFfmpeg, encodeWavToMp3 } from "@/lib/audio/ffmpeg-decode";
+import { decodeWithFfmpeg, encodeWavToMp3, encodeWavToOgg } from "@/lib/audio/ffmpeg-decode";
+import type { OutputFormat } from "@/lib/audio/formats";
 import { resampleChannel, reverseChannel } from "@/lib/audio/resample";
 import { estimateWavBytes, outputByteLimit } from "@/lib/audio/speed";
 import { channelPeaks, encodeWav } from "@/lib/audio/wav";
@@ -203,18 +204,45 @@ export async function renderAtSpeed(
   }
 }
 
-export async function bufferToWav(buffer: AudioBuffer, onProgress: (ratio: number) => void): Promise<Blob> {
+export async function bufferToWav(
+  buffer: AudioBuffer,
+  onProgress: (ratio: number) => void,
+): Promise<Blob> {
   const channels: Float32Array[] = [];
   for (let c = 0; c < buffer.numberOfChannels; c++) channels.push(buffer.getChannelData(c));
   return encodeWav(channels, buffer.sampleRate, onProgress);
 }
 
-/** Render an AudioBuffer into an MP3 Blob via FFmpeg. */
-export async function bufferToMp3(buffer: AudioBuffer, onProgress: (ratio: number) => void): Promise<Blob> {
+/** Render an AudioBuffer into an MP3 Blob via FFmpeg (libmp3lame). */
+export async function bufferToMp3(
+  buffer: AudioBuffer,
+  onProgress: (ratio: number) => void,
+): Promise<Blob> {
   const wavBlob = await bufferToWav(buffer, (ratio) => onProgress(ratio * 0.2));
   const wavBytes = await wavBlob.arrayBuffer();
   const mp3Bytes = await encodeWavToMp3(wavBytes, (ratio) => onProgress(0.2 + ratio * 0.8));
   return new Blob([mp3Bytes], { type: "audio/mpeg" });
+}
+
+/** Render an AudioBuffer into an OGG Vorbis Blob via FFmpeg (libvorbis). */
+export async function bufferToOgg(
+  buffer: AudioBuffer,
+  onProgress: (ratio: number) => void,
+): Promise<Blob> {
+  const wavBlob = await bufferToWav(buffer, (ratio) => onProgress(ratio * 0.2));
+  const wavBytes = await wavBlob.arrayBuffer();
+  const oggBytes = await encodeWavToOgg(wavBytes, (ratio) => onProgress(0.2 + ratio * 0.8));
+  return new Blob([oggBytes], { type: "audio/ogg" });
+}
+
+export function encodeBuffer(
+  buffer: AudioBuffer,
+  format: OutputFormat,
+  onProgress: (ratio: number) => void,
+): Promise<Blob> {
+  if (format === "wav") return bufferToWav(buffer, onProgress);
+  if (format === "ogg") return bufferToOgg(buffer, onProgress);
+  return bufferToMp3(buffer, onProgress);
 }
 
 export function peaksFromBuffer(buffer: AudioBuffer, bars = 140): number[] {

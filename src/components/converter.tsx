@@ -2,13 +2,20 @@ import { useEffect, useRef, useState, type DragEvent as ReactDragEvent, type Mou
 import { flushSync } from "react-dom";
 import { Check, Download, FileUp, Moon, Pause, Play, Plus, RefreshCw, Sun, X } from "lucide-react";
 import {
-  bufferToMp3,
   decodeAudioFile,
+  encodeBuffer,
   getAudioContext,
   peaksFromBuffer,
   renderAtSpeed,
   reversedCopy,
 } from "@/lib/audio/convert";
+import {
+  AUDIO_ACCEPT,
+  DEFAULT_OUTPUT_FORMAT,
+  OUTPUT_FORMAT_OPTIONS,
+  isAudioFile,
+  type OutputFormat,
+} from "@/lib/audio/formats";
 import {
   formatBytes,
   formatClock,
@@ -29,7 +36,7 @@ type ViewTransitionLike = {
 type DocumentWithViewTransition = Document & {
   startViewTransition?: (updateCallback: () => void) => ViewTransitionLike;
 };
-type OutputFile = { speed: number; url: string; name: string };
+type OutputFile = { speed: number; format: OutputFormat; url: string; name: string };
 type Engine = {
   ctx: AudioContext | null;
   source: AudioBufferSourceNode | null;
@@ -39,45 +46,6 @@ type Engine = {
   rate: number;
   buffer: AudioBuffer | null;
 };
-
-const AUDIO_EXTENSIONS = [
-  ".mp3",
-  ".wav",
-  ".wave",
-  ".flac",
-  ".ogg",
-  ".oga",
-  ".opus",
-  ".m4a",
-  ".aac",
-  ".m4b",
-  ".wma",
-  ".amr",
-  ".aiff",
-  ".aif",
-  ".aifc",
-  ".caf",
-  ".ac3",
-  ".mp2",
-  ".mka",
-  ".ape",
-  ".wv",
-  ".spx",
-  ".au",
-  ".snd",
-  ".w64",
-];
-
-const ACCEPT = ["audio/*", ...AUDIO_EXTENSIONS].join(",");
-
-function isAudioFile(file: File): boolean {
-  if (file.type && file.type.startsWith("audio/")) return true;
-  if (file.type && (file.type.startsWith("video/") || file.type.startsWith("image/") || file.type.startsWith("text/"))) {
-    return false;
-  }
-  const lower = file.name.toLowerCase();
-  return AUDIO_EXTENSIONS.some((ext) => lower.endsWith(ext));
-}
 
 function Spinner() {
   return (
@@ -100,6 +68,7 @@ function Spinner() {
 export function Converter() {
   const [theme, setTheme] = useState<Theme>("dark");
   const [speed, setSpeed] = useState(1);
+  const [outputFormat, setOutputFormat] = useState<OutputFormat>(DEFAULT_OUTPUT_FORMAT);
   const [phase, setPhase] = useState<Phase>("idle");
   const [busyLabel, setBusyLabel] = useState("Reading audio...");
   const [fileInfo, setFileInfo] = useState<{ name: string; size: number } | null>(null);
@@ -112,6 +81,7 @@ export function Converter() {
   const [dragging, setDragging] = useState(false);
 
   const speedRef = useRef(speed);
+  const outputFormatRef = useRef(outputFormat);
   const fileRef = useRef(fileInfo);
   const outputRef = useRef(output);
   const phaseRef = useRef(phase);
@@ -142,6 +112,7 @@ export function Converter() {
   });
 
   speedRef.current = speed;
+  outputFormatRef.current = outputFormat;
   fileRef.current = fileInfo;
   outputRef.current = output;
   phaseRef.current = phase;
@@ -516,7 +487,7 @@ export function Converter() {
 
   async function loadFile(file: File) {
     if (!isAudioFile(file)) {
-      setError("Only audio files are supported (MP3, WAV, FLAC, OGG, M4A, AAC, etc.).");
+      setError("Only audio files are supported (MP3, WAV, FLAC, OGG, Opus, AAC, AIFF, DSD, DTS, Dolby, game audio, etc.).");
       return;
     }
     if (file.size > 400 * 1024 * 1024) {
@@ -567,15 +538,29 @@ export function Converter() {
     }
   }
 
+  function chooseOutputFormat(nextFormat: OutputFormat) {
+    if (nextFormat === outputFormatRef.current || phaseRef.current === "busy") return;
+    setOutputFormat(nextFormat);
+    outputFormatRef.current = nextFormat;
+    setError("");
+  }
+
   async function convert() {
     const original = originalRef.current;
     const nextSpeed = speedRef.current;
+    const nextFormat = outputFormatRef.current;
+    const formatLabel = nextFormat.toUpperCase();
     if (!original || phaseRef.current === "busy") return;
     if (nextSpeed === 0) {
       setError("0.0x is silent. Move the slider off zero.");
       return;
     }
-    if (renderedRef.current && renderedSpeedRef.current === nextSpeed && outputRef.current) {
+    if (
+      renderedRef.current &&
+      renderedSpeedRef.current === nextSpeed &&
+      outputRef.current &&
+      outputRef.current.format === nextFormat
+    ) {
       setError("");
       setUsingRender(true);
       setPeaks(renderedPeaksRef.current);
@@ -586,31 +571,38 @@ export function Converter() {
     phaseRef.current = "busy";
     setPhase("busy");
     setError("");
-    setBusyLabel("Converting... 1%");
+    const reuseRendered = renderedRef.current && renderedSpeedRef.current === nextSpeed;
+    setBusyLabel(reuseRendered ? `Encoding ${formatLabel}... 1%` : "Converting... 1%");
     await new Promise((resolve) => setTimeout(resolve, 0));
     try {
-      const rendered = await renderAtSpeed(original, nextSpeed, (ratio) => {
+      let rendered = reuseRendered ? renderedRef.current! : null;
+      if (!rendered) {
+        rendered = await renderAtSpeed(original, nextSpeed, (ratio) => {
+          if (job !== jobRef.current) return;
+          const pct = Math.min(70, Math.max(1, Math.round(ratio * 70)));
+          setBusyLabel(`Converting... ${pct}%`);
+        });
         if (job !== jobRef.current) return;
-        const pct = Math.min(70, Math.max(1, Math.round(ratio * 70)));
-        setBusyLabel(`Converting... ${pct}%`);
-      });
-      if (job !== jobRef.current) return;
-      const blob = await bufferToMp3(rendered, (ratio) => {
+      }
+      const encodeStart = reuseRendered ? 1 : 70;
+      const encodeSpan = reuseRendered ? 98 : 29;
+      const blob = await encodeBuffer(rendered, nextFormat, (ratio) => {
         if (job !== jobRef.current) return;
-        const pct = Math.min(99, 70 + Math.round(ratio * 29));
-        setBusyLabel(`Encoding MP3... ${pct}%`);
+        const pct = Math.min(99, encodeStart + Math.round(ratio * encodeSpan));
+        setBusyLabel(`Encoding ${formatLabel}... ${pct}%`);
       });
       if (job !== jobRef.current) return;
       if (outputRef.current) URL.revokeObjectURL(outputRef.current.url);
       const next: OutputFile = {
         speed: nextSpeed,
+        format: nextFormat,
         url: URL.createObjectURL(blob),
-        name: outputFileName(fileRef.current?.name ?? "audio", nextSpeed),
+        name: outputFileName(fileRef.current?.name ?? "audio", nextSpeed, nextFormat),
       };
       outputRef.current = next;
       renderedRef.current = rendered;
       renderedSpeedRef.current = nextSpeed;
-      const nextPeaks = peaksFromBuffer(rendered);
+      const nextPeaks = reuseRendered && renderedPeaksRef.current.length ? renderedPeaksRef.current : peaksFromBuffer(rendered);
       renderedPeaksRef.current = nextPeaks;
       setPeaks(nextPeaks);
       setUsingRender(true);
@@ -700,7 +692,7 @@ export function Converter() {
   const busy = phase === "busy";
   const canConvert = Boolean(fileInfo) && phase === "ready" && speed !== 0;
   const canPlay = phase === "ready" && speed !== 0 && peaks.length > 0;
-  const downloadReady = Boolean(output && output.speed === speed);
+  const downloadReady = Boolean(output && output.speed === speed && output.format === outputFormat);
   const showStage = Boolean(fileInfo) && (busy || peaks.length > 0 || usingRender);
 
   return (
@@ -712,6 +704,23 @@ export function Converter() {
         </div>
 
         <div className="controls">
+          <span className="convert-label">Convert to</span>
+          <div className="format-switch" role="group" aria-label="Output format">
+            {OUTPUT_FORMAT_OPTIONS.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={busy}
+                aria-pressed={outputFormat === opt.id}
+                title={opt.description}
+                onClick={() => chooseOutputFormat(opt.id)}
+                className={`format-btn ${outputFormat === opt.id ? "is-active" : ""}`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           <div className="theme-switch" role="group" aria-label="Theme">
             <span
               className={`theme-thumb ${theme === "light" ? "is-light" : ""}`}
@@ -770,12 +779,12 @@ export function Converter() {
             </span>
             <p className="drop-title">Drag &amp; drop audio file here</p>
             <p className="browse-line">or Browse File</p>
-            <p className="file-meta">MP3, WAV, FLAC, OGG, M4A, AAC, OPUS &amp; more</p>
+            <p className="file-meta">WAV, MP3, FLAC, OGG, OPUS, AAC, AIFF, DSD, DTS, Dolby, ADPCM, game audio &amp; more</p>
           </button>
           <input
             ref={inputRef}
             type="file"
-            accept={ACCEPT}
+            accept={AUDIO_ACCEPT}
             className="file-input"
             aria-label="Browse audio file"
             onChange={(event) => {
@@ -852,7 +861,7 @@ export function Converter() {
             </div>
 
             <p className="speed-hint">
-              Below zero plays in reverse. Pitch changes with speed. Output format: MP3.
+              Below zero plays in reverse. Pitch changes with speed. Output format: {outputFormat.toUpperCase()}.
             </p>
           </div>
         </div>
@@ -877,7 +886,7 @@ export function Converter() {
               {!busy && usingRender && output && (
                 <p className="progress-label">
                   <Check size={18} color="var(--active-ring)" />
-                  <span>Converted · {formatSpeed(output.speed)} · MP3</span>
+                  <span>Converted · {formatSpeed(output.speed)} · {output.format.toUpperCase()}</span>
                 </p>
               )}
             </div>
@@ -942,7 +951,7 @@ export function Converter() {
             download={output.name}
           >
             <Download />
-            DOWNLOAD MP3 AUDIO
+            DOWNLOAD {output.format.toUpperCase()} AUDIO
           </a>
         ) : (
           <button
@@ -951,7 +960,7 @@ export function Converter() {
             className="action action-download"
           >
             <Download />
-            DOWNLOAD MP3 AUDIO
+            DOWNLOAD {outputFormat.toUpperCase()} AUDIO
           </button>
         )}
       </div>
