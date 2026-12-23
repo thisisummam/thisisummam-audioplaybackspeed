@@ -5,7 +5,8 @@ import { routeTree } from "./routeTree.gen";
 export function getRouter() {
   return createRouter({
     routeTree,
-    basepath: "/audioplaybackspeed",
+    basepath: "/htmltomp4",
+    trailingSlash: "never",
     defaultErrorComponent: AppErrorComponent,
   });
 }

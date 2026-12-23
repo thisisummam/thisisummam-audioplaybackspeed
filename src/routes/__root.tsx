@@ -12,7 +12,7 @@ function ClickSound() {
       if (!(target instanceof Element)) return;
 
       const button = target.closest(
-        'button, [role="button"], input[type="button"], input[type="submit"], input[type="reset"]',
+        'button, [role="button"], input[type="button"], input[type="submit"], input[type="reset"]'
       );
 
       if (!button) return;
@@ -30,30 +30,27 @@ function ClickSound() {
   return null;
 }
 
-const THEME_BOOT = `try{if(localStorage.getItem("uac-theme")==="light")document.documentElement.classList.add("light")}catch(e){}`;
-
 export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "thisisummam" },
       {
         name: "description",
         content:
-          "Change audio playback speed from -5.0x to +5.0x and download as MP3, WAV, or OGG. Runs in the browser, including offline.",
+          "Convert HTML animations into high-quality H.264 MP4 video in the browser. 60 FPS by default, up to 60 seconds.",
       },
       { name: "theme-color", content: "#000000" },
     ],
     links: [
-      { rel: "icon", type: "image/svg+xml", href: "/audioplaybackspeed/favicon.svg" },
+      { rel: "icon", type: "image/svg+xml", href: "/htmltomp4/favicon.svg" },
       { rel: "stylesheet", href: appCss },
     ],
   }),
   component: () => (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         <HeadContent />
       </head>
       <body>

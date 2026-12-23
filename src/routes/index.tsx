@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Converter } from "@/components/converter";
+import { ConverterApp } from "@/components/converter/ConverterApp";
 
 export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
-  return <Converter />;
+  return <ConverterApp />;
 }

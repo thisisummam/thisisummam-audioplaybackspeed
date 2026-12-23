@@ -1,9 +1,25 @@
 {
   "installCommand": "npm install --omit=dev --no-audit --no-fund",
   "rewrites": [
-    { "source": "/audioplaybackspeed/assets/:path*", "destination": "/assets/:path*" },
-    { "source": "/audioplaybackspeed/ffmpeg/:path*", "destination": "/ffmpeg/:path*" },
-    { "source": "/audioplaybackspeed/favicon.svg", "destination": "/favicon.svg" },
-    { "source": "/audioplaybackspeed/click.mp3", "destination": "/click.mp3" }
+    { "source": "/htmltomp4/assets/:path*", "destination": "/assets/:path*" },
+    { "source": "/htmltomp4/vendor/:path*", "destination": "/vendor/:path*" },
+    { "source": "/htmltomp4/capture/:path*", "destination": "/capture/:path*" },
+    { "source": "/htmltomp4/samples/:path*", "destination": "/samples/:path*" },
+    { "source": "/htmltomp4/favicon.svg", "destination": "/favicon.svg" },
+    { "source": "/htmltomp4/click.mp3", "destination": "/click.mp3" }
+  ],
+  "headers": [
+    {
+      "source": "/vendor/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" }
+      ]
+    },
+    {
+      "source": "/capture/(.*)",
+      "headers": [
+        { "key": "Access-Control-Allow-Origin", "value": "*" }
+      ]
+    }
   ]
 }
