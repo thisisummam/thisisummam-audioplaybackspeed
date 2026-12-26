@@ -1211,6 +1211,209 @@ html.light .btn-download:not(:disabled) {
   }
 }
 
+
+/* ── Multi-File Queue (up to 50 files) ── */
+.dropzone.is-compact {
+  min-height: 152px;
+  gap: 8px;
+  padding: 18px 16px;
+}
+
+.dropzone.is-compact .file-glyph {
+  width: 52px;
+  height: 54px;
+}
+
+.dropzone.is-compact .plus-badge {
+  right: 0;
+  bottom: 4px;
+  width: 20px;
+  height: 20px;
+}
+
+.dropzone.is-compact .drop-title {
+  margin-top: 2px;
+  font-size: 16px;
+}
+
+.dropzone.is-compact .browse-line {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.queue-shell {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.queue-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px;
+}
+
+.queue-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.queue-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--pill-border);
+  background: var(--pill);
+  color: var(--pill-text);
+  font-size: 12px;
+  font-weight: 700;
+  transition:
+    border-color 160ms ease,
+    color 160ms ease,
+    background 160ms ease;
+}
+
+.queue-clear-btn:hover:not(:disabled) {
+  border-color: var(--active-ring);
+  color: var(--fg);
+}
+
+.queue-list {
+  list-style: none;
+  margin: 0;
+  padding: 2px 4px 2px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 214px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pill-border) transparent;
+}
+
+.queue-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 8px;
+  border-radius: 14px;
+  border: 1.5px solid var(--pill-border);
+  background: var(--pill);
+  transition:
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.queue-item.is-active {
+  border-color: var(--active-ring);
+  box-shadow: 0 0 0 1px rgba(106, 162, 255, 0.25);
+}
+
+.queue-item.is-error {
+  border-color: var(--danger);
+}
+
+.queue-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  padding: 4px 2px;
+  text-align: left;
+  color: var(--pill-text);
+}
+
+.queue-status {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--active-ring);
+}
+
+.queue-item.is-error .queue-status {
+  color: var(--danger);
+}
+
+.queue-idx {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.queue-meta {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.queue-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.queue-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.queue-item.is-error .queue-sub {
+  color: var(--danger);
+}
+
+.queue-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.notice-banner {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--active-ring);
+}
+
+:root.light .notice-banner,
+html.light .notice-banner {
+  color: #1d4ed8;
+}
+
+.progress-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ── Reduced Motion ── */
 @media (prefers-reduced-motion: reduce) {
   .spin {
@@ -1282,6 +1485,14 @@ html.light .btn-download:not(:disabled) {
   .dropzone,
   .output {
     min-height: 280px;
+  }
+
+  .dropzone.is-compact {
+    min-height: 136px;
+  }
+
+  .queue-list {
+    max-height: 196px;
   }
 
   .drop-title,
