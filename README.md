@@ -48,12 +48,7 @@ Antarmuka mengusung gaya modern dengan kontras tinggi, sudut membulat (`22px` pa
 
 Perpindahan tema disimpan di `localStorage` (`uac-theme`) dan menggunakan **View Transitions API** dengan efek *reveal* gradien radial serta gelombang cahaya (`.theme-wave`) yang memancar dari posisi tombol tema yang diklik. Pada browser tanpa dukungan View Transitions API, tersedia *fallback* transisi warna halus, dan seluruh animasi otomatis dinonaktifkan jika sistem mengaktifkan `prefers-reduced-motion: reduce`.
 
-&lt;p align=&quot;center&quot;&gt;
-&lt;img src=&quot;preview(3).avif&quot; alt=&quot;Tampilan Light Mode thisisummam Audio Playback Speed Changer&quot; width=&quot;100%&quot; /&gt;
-&lt;/p&gt;
-
-> **[Placeholder Screenshot: `preview(3).avif`]**
-> Ambil tangkapan layar aplikasi dalam **Light Mode** untuk memperlihatkan kontras latar biru-putih lembut (`#eef3fa`), panel putih, tombol aktif biru cerah, serta angka indikator kecepatan biru solid.
+<img src="assets/preview (3).avif" alt="Preview" width="100%" />
 
 ### Tipografi & Tata Letak Responsif
 
@@ -65,19 +60,9 @@ Perpindahan tema disimpan di `localStorage` (`uac-theme`) dan menggunakan **View
 
 * **Tata Letak Mobile (`<= 860px`)**: Header menumpuk vertikal dengan tombol kontrol yang membungkus otomatis (*flex-wrap*), panel berubah menjadi satu kolom, serta tinggi minimal panel dan ukuran font disesuaikan agar nyaman digunakan di layar sentuh.
 
-&lt;p align=&quot;center&quot;&gt;
-&lt;img src=&quot;preview(4).avif&quot; alt=&quot;Kartu progres konversi batch dan pratinjau waveform interaktif&quot; width=&quot;100%&quot; /&gt;
-&lt;/p&gt;
+<img src="assets/preview (4).avif" alt="Preview" width="100%" />
 
-> **[Placeholder Screenshot: `preview(4).avif`]**
-> Ambil tangkapan layar bagian **kartu progres & waveform** saat proses konversi batch sedang berjalan atau selesai, memperlihatkan *progress bar* keseluruhan, tombol `Cancel`, kanvas gelombang suara berwarna biru bergradien, tombol `Play/Pause`, nama file aktif, serta durasi (`00:00 / 00:00`).
-
-&lt;p align=&quot;center&quot;&gt;
-&lt;img src=&quot;preview(5).avif&quot; alt=&quot;Tampilan responsif mobile pada layar kecil&quot; width=&quot;420&quot; /&gt;
-&lt;/p&gt;
-
-> **[Placeholder Screenshot: `preview(5).avif`]**
-> Ambil tangkapan layar tampilan **mobile** (lebar `<= 860px`, misalnya `390×844`) yang menunjukkan susunan satu kolom pada header, *dropzone*, panel kecepatan, dan tombol aksi.
+<img src="assets/preview (5).avif" alt="Preview" width="100%" />
 
 ## Format Audio
 
