@@ -508,9 +508,11 @@ html.theme-color-fallback .theme-switch {
 /* ── Two-Column Stage & Panels ── */
 .stage {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
   min-height: 418px;
+  width: 100%;
+  min-width: 0;
 }
 
 .panel {
@@ -520,10 +522,13 @@ html.theme-color-fallback .theme-switch {
   background: var(--panel);
   box-shadow: var(--shadow-card);
   min-height: 418px;
+  min-width: 0;
+  max-width: 100%;
   padding: 16px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .panel-compact {
@@ -1072,9 +1077,14 @@ html.light .btn-download:not(:disabled) {
   background: var(--panel);
   box-shadow: var(--shadow-card);
   padding: 16px 18px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  overflow: hidden;
 }
 
 .progress-row {
@@ -1082,6 +1092,8 @@ html.light .btn-download:not(:disabled) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  width: 100%;
+  min-width: 0;
 }
 
 .progress-label {
@@ -1092,6 +1104,19 @@ html.light .btn-download:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.progress-row .file-meta {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .progress-actions {
@@ -1260,6 +1285,8 @@ html.light .btn-download:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
   min-height: 296px;
 }
 
@@ -1309,9 +1336,12 @@ html.light .btn-download:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  width: 100%;
+  min-width: 0;
   min-height: 260px;
   max-height: 360px;
   overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-color: var(--pill-border) transparent;
 }
@@ -1320,6 +1350,10 @@ html.light .btn-download:not(:disabled) {
   display: flex;
   align-items: center;
   gap: 6px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 4px 6px 4px 8px;
   border-radius: 14px;
   border: 1.5px solid var(--pill-border);
@@ -1493,8 +1527,9 @@ html.light .notice-banner {
 
   .meta-bar,
   .stage {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     width: 100%;
+    min-width: 0;
     min-height: 0;
   }
 
@@ -1560,8 +1595,12 @@ html.light .notice-banner {
   }
 
   .progress-row {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 10px;
+  }
+
+  .progress-row .file-meta {
+    text-align: right;
   }
 
   .wave-well {
