@@ -1494,31 +1494,82 @@ html.light .notice-banner {
   .meta-bar,
   .stage {
     grid-template-columns: 1fr;
+    width: 100%;
+    min-height: 0;
   }
 
   .panel,
-  .dropzone,
-  .output {
-    min-height: 280px;
+  .progress-card,
+  .actions,
+  .action {
+    width: 100%;
+    box-sizing: border-box;
   }
 
-  .stage:has(.queue-shell),
-  .panel:has(.queue-shell) {
-    min-height: 460px;
+  .panel {
+    min-height: 280px;
+    padding: 16px;
+  }
+
+  .dropzone,
+  .output {
+    min-height: 248px;
+  }
+
+  /* Samakan ukuran semua kotak (Add File, Adjust, Preview) saat file sudah diimpor di mobile */
+  .app:has(.queue-shell) .stage,
+  .stage:has(.queue-shell) {
+    min-height: 0;
+  }
+
+  .app:has(.queue-shell) .panel,
+  .panel:has(.queue-shell),
+  .app:has(.queue-shell) .progress-card {
+    height: auto;
+    min-height: 420px;
+  }
+
+  .app:has(.queue-shell) .output {
+    min-height: 0;
+    flex: 1 1 auto;
+    justify-content: center;
   }
 
   .dropzone.is-compact {
+    flex: 1 1 0;
     min-height: 118px;
-    max-height: 144px;
+    max-height: 132px;
+    padding: 12px;
   }
 
   .queue-shell {
-    min-height: 268px;
+    flex: 2 1 0;
+    min-height: 248px;
   }
 
   .queue-list {
-    min-height: 224px;
-    max-height: 300px;
+    flex: 1 1 0;
+    min-height: 204px;
+    max-height: 248px;
+  }
+
+  .progress-card {
+    padding: 16px;
+    justify-content: center;
+    gap: 16px;
+  }
+
+  .progress-row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .wave-well {
+    padding: 20px 14px;
+  }
+
+  .wave-canvas {
+    height: 116px;
   }
 
   .drop-title,
@@ -1532,7 +1583,7 @@ html.light .notice-banner {
   }
 
   .action {
-    min-height: 56px;
+    min-height: 58px;
     letter-spacing: 0.12em;
     font-size: 16px;
   }
