@@ -2,6 +2,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type DragEvent as ReactDragEvent,
   type MouseEvent as ReactMouseEvent,
 } from "react";
@@ -116,6 +117,67 @@ function Spinner({ size = 24 }: { size?: number }) {
         strokeDasharray="26 88"
       />
     </svg>
+  );
+}
+
+function MarqueeText({ text, className = "" }: { text: string; className?: string }) {
+  const containerRef = useRef<HTMLSpanElement>(null);
+  const measureRef = useRef<HTMLSpanElement>(null);
+  const [overflowing, setOverflowing] = useState(false);
+  const [distance, setDistance] = useState(0);
+
+  useEffect(() => {
+    const check = () => {
+      const container = containerRef.current;
+      const measure = measureRef.current;
+      if (!container || !measure) return;
+      const extra = measure.scrollWidth - container.clientWidth;
+      if (extra > 2) {
+        setOverflowing(true);
+        setDistance(Math.ceil(measure.scrollWidth + 40));
+      } else {
+        setOverflowing(false);
+        setDistance(0);
+      }
+    };
+
+    check();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(check) : null;
+    if (ro && containerRef.current) ro.observe(containerRef.current);
+    if (ro && measureRef.current) ro.observe(measureRef.current);
+    return () => ro?.disconnect();
+  }, [text]);
+
+  const durationSec = Math.max(8, Math.min(28, distance / 34));
+
+  return (
+    <span
+      ref={containerRef}
+      className={`marquee ${overflowing ? "is-scrolling" : ""} ${className}`}
+      title={text}
+    >
+      <span ref={measureRef} className="marquee-measure" aria-hidden="true">
+        {text}
+      </span>
+      {overflowing ? (
+        <span
+          className="marquee-track"
+          style={
+            {
+              "--marquee-distance": `${distance}px`,
+              "--marquee-duration": `${durationSec.toFixed(1)}s`,
+            } as CSSProperties
+          }
+        >
+          <span className="marquee-item">{text}</span>
+          <span className="marquee-item" aria-hidden="true">
+            {text}
+          </span>
+        </span>
+      ) : (
+        <span className="marquee-static">{text}</span>
+      )}
+    </span>
   );
 }
 
@@ -1276,7 +1338,7 @@ export function Converter() {
                           )}
                         </span>
                         <span className="queue-meta">
-                          <span className="queue-name">{item.name}</span>
+                          <MarqueeText text={item.name} className="queue-name" />
                           <span className="queue-sub">
                             {formatBytes(item.size)}
                             {item.status === "processing" && ` · ${item.progress}%`}
@@ -1447,25 +1509,30 @@ export function Converter() {
                 <canvas ref={canvasRef} className="wave-canvas" />
               </div>
 
-              <div className="progress-row">
+              <div className="progress-row preview-controls">
                 <button
                   type="button"
-                  className="format-btn"
+                  className={`format-btn play-btn ${playing ? "is-playing" : ""}`}
                   disabled={!canPlay}
                   onClick={() => void togglePlay()}
                 >
-                  {playing ? (
-                    <Pause size={16} fill="currentColor" />
-                  ) : (
-                    <Play size={16} fill="currentColor" />
-                  )}
+                  <span className="play-icon-wrap" aria-hidden="true">
+                    {playing ? (
+                      <Pause size={18} strokeWidth={2.4} fill="currentColor" />
+                    ) : (
+                      <Play size={18} strokeWidth={2.4} fill="currentColor" className="icon-play-glyph" />
+                    )}
+                  </span>
                   <span>Play/Pause</span>
                 </button>
-                <p className="file-meta" style={{ fontVariantNumeric: "tabular-nums" }}>
-                  {activeItem ? `${activeItem.name} · ` : ""}
-                  {clock}
-                </p>
+                <p className="file-meta preview-clock">{clock}</p>
               </div>
+
+              {activeItem && (
+                <div className="preview-title-row">
+                  <MarqueeText text={activeItem.name} className="preview-track-title" />
+                </div>
+              )}
             </>
           )}
         </section>

@@ -1551,15 +1551,14 @@ html.light .notice-banner {
     min-height: 248px;
   }
 
-  /* Samakan ukuran semua kotak (Add File, Adjust, Preview) saat file sudah diimpor di mobile */
+  /* Kotak Add File & Adjust seragam dengan 1/3 dropzone : 2/3 daftar file di mobile */
   .app:has(.queue-shell) .stage,
   .stage:has(.queue-shell) {
     min-height: 0;
   }
 
   .app:has(.queue-shell) .panel,
-  .panel:has(.queue-shell),
-  .app:has(.queue-shell) .progress-card {
+  .panel:has(.queue-shell) {
     height: auto;
     min-height: 420px;
   }
@@ -1588,10 +1587,11 @@ html.light .notice-banner {
     max-height: 248px;
   }
 
+  /* Kotak Preview kembali setinggi semula namun tetap sejajar lebarnya */
   .progress-card {
-    padding: 16px;
-    justify-content: center;
-    gap: 16px;
+    padding: 16px 18px;
+    min-height: 0;
+    gap: 12px;
   }
 
   .progress-row {
@@ -1599,16 +1599,12 @@ html.light .notice-banner {
     gap: 10px;
   }
 
-  .progress-row .file-meta {
-    text-align: right;
-  }
-
   .wave-well {
-    padding: 20px 14px;
+    padding: 14px 16px;
   }
 
   .wave-canvas {
-    height: 116px;
+    height: 68px;
   }
 
   .drop-title,
@@ -1625,5 +1621,175 @@ html.light .notice-banner {
     min-height: 58px;
     letter-spacing: 0.12em;
     font-size: 16px;
+  }
+}
+
+
+/* ── Marquee Scrolling Track Titles & Enhanced Preview Controls ── */
+.marquee {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.marquee-measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.marquee-static {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.marquee.is-scrolling {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 10px,
+    #000 calc(100% - 14px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 10px,
+    #000 calc(100% - 14px),
+    transparent 100%
+  );
+}
+
+.marquee-track {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+  animation: marquee-scroll var(--marquee-duration, 12s) linear infinite;
+}
+
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+.marquee-item {
+  display: inline-block;
+  padding-right: 40px;
+  white-space: nowrap;
+}
+
+@keyframes marquee-scroll {
+  0%,
+  12% {
+    transform: translateX(0);
+  }
+  88%,
+  100% {
+    transform: translateX(calc(-1 * var(--marquee-distance, 50%)));
+  }
+}
+
+.preview-controls {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.play-btn {
+  min-height: 44px;
+  padding: 8px 18px;
+  gap: 9px;
+  flex-shrink: 0;
+  border-color: var(--active-ring);
+  background: linear-gradient(180deg, #173b82 0%, #0d2454 100%);
+  color: #ffffff;
+  box-shadow:
+    0 0 0 1px rgba(106, 162, 255, 0.35),
+    0 0 14px rgba(47, 116, 255, 0.45);
+}
+
+.play-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #214ea8 0%, #11306e 100%);
+  box-shadow:
+    0 0 0 1.5px #8eb6ff,
+    0 0 18px rgba(70, 140, 255, 0.72);
+}
+
+.play-btn.is-playing {
+  background: radial-gradient(120% 140% at 50% 40%, #2a6bff 0%, #1747c4 70%);
+  border-color: transparent;
+  box-shadow:
+    0 0 0 1.5px #8eb6ff,
+    0 0 18px rgba(70, 140, 255, 0.9),
+    0 0 32px rgba(40, 110, 255, 0.55);
+}
+
+:root.light .play-btn,
+html.light .play-btn {
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+  border-color: #60a5fa;
+  color: #ffffff;
+  box-shadow:
+    0 0 0 1px rgba(96, 165, 250, 0.35),
+    0 6px 16px rgba(47, 116, 255, 0.28);
+}
+
+.play-btn:disabled {
+  opacity: 0.55;
+  box-shadow: none;
+}
+
+.play-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.play-btn svg {
+  width: 19px;
+  height: 19px;
+  color: #ffffff;
+}
+
+.icon-play-glyph {
+  transform: translateX(1px);
+}
+
+.preview-clock {
+  margin: 0;
+  flex: 0 0 auto;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--caption);
+}
+
+.preview-title-row {
+  width: 100%;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.preview-track-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
   }
 }
